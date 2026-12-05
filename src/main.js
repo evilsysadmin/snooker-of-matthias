@@ -15,7 +15,7 @@ import { remainingObjectBalls } from './practiceRules.js';
 import { canShowUpdateNotice, createVersionWatcher } from './versionNotice.js';
 import { newSoloChallenge, settleSoloShot, readSoloBest, saveSoloBest, soloStatusText } from './soloChallenge.js';
 import { createFeedbackGate, createBilliardsAudio } from './shotFeedback.js';
-import { describeShotSummary } from './shotSummary.js';
+import { describeShotSummary, firstCueContactId } from './shotSummary.js';
 import { poolBallSpec, LONG_RAIL_SIGHTS, SHORT_RAIL_SIGHTS,
   createFeltTexture, createWalnutTexture, createBallTexture, createNumberTexture,
   CUE_BALL_MARKER, TABLE_VIEW_EXTENTS, tableOrthoFraming, PRECISION_ZOOM, adjustPrecisionZoom, precisionFocus, panPrecisionFocus,
@@ -1440,7 +1440,10 @@ function frame(now) {
   if (!nowMoving && wasMoving && shotInProgress) {
     const pottedIds = shotEvents.filter((event) => event.type === 'potted').map((event) => event.id);
     const scratch = shotEvents.some((event) => event.type === 'scratch');
-    showShotSummary({ pottedIds, scratch });
+    // Report the actual first collision emitted by the deterministic solver,
+    // rather than recycling an aim-preview guess that may have changed after
+    // a cushion or an intervening ball.
+    showShotSummary({ pottedIds, scratch, firstObjectId: firstCueContactId(shotEvents) });
     shotInProgress = false;
     shotEvents = [];
   }
