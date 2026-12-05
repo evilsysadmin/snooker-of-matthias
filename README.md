@@ -12,7 +12,7 @@ A playable **single-player American pool 8-ball** game in real 3D, with free pra
 - Real interactive Three.js table, cenital and 3D cameras, contact/jaw predictor, desktop/mouse and touch controls, fine aim, shot charging and reset.
 - Potted object balls **stay down**, including the black 8, rather than reappearing like snooker colours.
 - Scratched white is ball-in-hand anywhere legally clear on the cloth after balls stop; touch a vacant position or press **COLOCAR** to choose a safe default.
-- Shot/pot counters and Matthias's occasional sarcastic remarks.
+- Contadores de tiro/embocadas y un veredicto factual tras cada golpe: embocadas, falta y la primera bola realmente tocada por la blanca (si la hubo), además de las pullas ocasionales de Matthias.
 
 ## Single-player challenge: Desafío 15
 
