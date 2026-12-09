@@ -10,6 +10,11 @@ export function firstCueContactId(events = []) {
   return Number.isInteger(id) && id >= 1 && id <= 15 ? id : null;
 }
 
+function ballFamily(id) {
+  if (id === 8) return 'negra';
+  return id < 8 ? 'sólida' : 'rayada';
+}
+
 // A compact, factual result for the shot that has just stopped. Keep this
 // separate from Matthias's flavour text: the result must reflect only the
 // physics events, including a scratch that happened alongside a pot.
@@ -24,7 +29,9 @@ export function describeShotSummary({ pottedIds = [], scratch = false, firstObje
 
   const count = unique.size;
   const first = firstObjectId === null ? '' : ' · TOQUE ' + firstObjectId;
-  const contactDetail = firstObjectId === null ? '' : ' · primero: bola ' + firstObjectId;
+  const contactDetail = firstObjectId === null
+    ? ''
+    : ' · primero: bola ' + firstObjectId + ' (' + ballFamily(firstObjectId) + ')';
   if (scratch)
     return {
       kind: 'scratch',
