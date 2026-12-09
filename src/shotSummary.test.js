@@ -18,7 +18,7 @@ test('shot summary distinguishes a clean pot, multi-pot and miss', () => {
     kind: 'pot', label: 'EMBOCADA · +1', detail: 'una bola dentro',
   });
   assert.deepEqual(describeShotSummary({ pottedIds: [4, 12] }), {
-    kind: 'multi', label: 'DOBLETE · +2', detail: '2 embocadas',
+    kind: 'multi', label: 'multi', label: 'DOBLETE · +2', detail: '2 embocadas',
   });
   assert.deepEqual(describeShotSummary(), {
     kind: 'miss', label: 'SIN EMBOCAR', detail: 'ninguna bola dentro',
@@ -28,11 +28,18 @@ test('shot summary distinguishes a clean pot, multi-pot and miss', () => {
 test('shot summary reports the first actual cue-ball contact without inventing one', () => {
   assert.deepEqual(describeShotSummary({ pottedIds: [4], firstObjectId: 12 }), {
     kind: 'pot', label: 'EMBOCADA · +1 · TOQUE 12',
-    detail: 'una bola dentro · primero: bola 12',
+    detail: 'una bola dentro · primero: bola 12 (rayada)',
   });
   assert.deepEqual(describeShotSummary({ firstObjectId: 3 }), {
     kind: 'miss', label: 'SIN EMBOCAR · TOQUE 3',
-    detail: 'ninguna bola dentro · primero: bola 3',
+    detail: 'ninguna bola dentro · primero: bola 3 (sólida)',
+  });
+});
+
+test('shot summary identifies the black ball in first-contact feedback', () => {
+  assert.deepEqual(describeShotSummary({ firstObjectId: 8 }), {
+    kind: 'miss', label: 'SIN EMBOCAR · TOQUE 8',
+    detail: 'ninguna bola dentro · primero: bola 8 (negra)',
   });
 });
 
