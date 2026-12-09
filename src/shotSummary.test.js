@@ -18,7 +18,7 @@ test('shot summary distinguishes a clean pot, multi-pot and miss', () => {
     kind: 'pot', label: 'EMBOCADA · +1', detail: 'una bola dentro',
   });
   assert.deepEqual(describeShotSummary({ pottedIds: [4, 12] }), {
-    kind: 'multi', label: 'multi', label: 'DOBLETE · +2', detail: '2 embocadas',
+    kind: 'multi', label: 'DOBLETE · +2', detail: '2 embocadas',
   });
   assert.deepEqual(describeShotSummary(), {
     kind: 'miss', label: 'SIN EMBOCAR', detail: 'ninguna bola dentro',
