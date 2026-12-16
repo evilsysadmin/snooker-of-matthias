@@ -93,11 +93,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/snooker-preview.log 2>&1 &
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/snooker-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" 2>/dev/null || true' EXIT
+          ready=false
           for i in {1..30}; do
-            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            if ! kill -0 "$preview_pid" 2>/dev/null; then break; fi
+            if curl --max-time 1 -fsS http://127.0.0.1:4173/ >/dev/null; then ready=true; break; fi
             sleep 1
           done
+          if [[ "$ready" != true ]] || ! kill -0 "$preview_pid" 2>/dev/null; then
+            echo '::error::Snooker Vite preview did not become ready'
+            cat "$RUNNER_TEMP/snooker-preview.log"
+            exit 1
+          fi
           npm run smoke
       # Preserve visual QA on PRs and diagnostics on failures, without
       # uploading redundant PNGs from healthy main releases.
