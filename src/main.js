@@ -13,9 +13,8 @@ import { FINE_AIM_STEP_DEGREES, rotateAim } from './fineAim.js';
 import { resolveStrokePower } from './strokeInteraction.js';
 import { remainingObjectBalls } from './practiceRules.js';
 import { canShowUpdateNotice, createVersionWatcher } from './versionNotice.js';
-import { newSoloChallenge, settleSoloShot, readSoloBest, saveSoloBest, soloStatusText } from './soloChallenge.js';
+import { newSoloChallenge, settleSoloShot, readSoloBest, saveSoloBest, soloStatusText, soloShotCommentary } from './soloChallenge.js';
 import { createFeedbackGate, createBilliardsAudio } from './shotFeedback.js';
-import { describeShotSummary, firstCueContactId } from './shotSummary.js';
 import { poolBallSpec, LONG_RAIL_SIGHTS, SHORT_RAIL_SIGHTS,
   createFeltTexture, createWalnutTexture, createBallTexture, createNumberTexture,
   CUE_BALL_MARKER, TABLE_VIEW_EXTENTS, tableOrthoFraming, PRECISION_ZOOM, adjustPrecisionZoom, precisionFocus, panPrecisionFocus,
@@ -50,7 +49,6 @@ const charge = createShotCharge();
 const modePractice = document.querySelector('#mode-practice');
 const modeSolo = document.querySelector('#mode-solo');
 const soloStatus = document.querySelector('#solo-status');
-const shotSummary = document.querySelector('#shot-summary');
 const soundToggle = document.querySelector('#sound-toggle');
 const tableLabel = document.querySelector('.table-label');
 const updateBanner = document.querySelector('#update-banner');
@@ -500,8 +498,6 @@ let mode = 'practice'; // Solo challenge is opt-in; free practice stays the defa
 let solo = newSoloChallenge(readSoloBest());
 let soloShotEvents = [];
 let soloShotStarted = false;
-let shotEvents = [];
-let shotInProgress = false;
 let availableUpdate = false;
 const soundFX = createBilliardsAudio();
 const feedbackGate = createFeedbackGate();
@@ -572,19 +568,6 @@ spinButton.addEventListener('click', () => {
 updateSpinButton();
 
 function say(message) { commentary.textContent = message; }
-function clearShotSummary() {
-  shotSummary.hidden = true;
-  shotSummary.textContent = '';
-  delete shotSummary.dataset.kind;
-  shotSummary.removeAttribute('title');
-}
-function showShotSummary(result) {
-  const summary = describeShotSummary(result);
-  shotSummary.textContent = summary.label;
-  shotSummary.dataset.kind = summary.kind;
-  shotSummary.title = summary.detail;
-  shotSummary.hidden = false;
-}
 
 function syncSoloUI() {
   const challenge = mode === 'solo';
@@ -642,9 +625,6 @@ function restart() {
   solo = newSoloChallenge(readSoloBest() ?? solo.best);
   soloShotEvents = [];
   soloShotStarted = false;
-  shotEvents = [];
-  shotInProgress = false;
-  clearShotSummary();
   shots = 0;
   potted = 0;
   scratchPending = false;
@@ -685,9 +665,6 @@ function shoot(power = Number(powerInput.value) / 100) {
     // WebAudio is created only by a real user shot, never at page load.
     soundFX.unlock();
     soundFX.play('strike', power);
-    clearShotSummary();
-    shotInProgress = true;
-    shotEvents = [];
     if (mode === 'solo') {
       soloShotStarted = true;
       soloShotEvents = [];
@@ -1420,7 +1397,6 @@ function frame(now) {
     for (const feedback of feedbackGate.consume(events, now))
       soundFX.play(feedback.type, feedback.strength);
     if (mode === 'solo' && soloShotStarted) soloShotEvents.push(...events);
-    if (shotInProgress) shotEvents.push(...events);
     for (const event of events) {
       if (event.type === 'scratch' || event.type === 'potted') flashPocket(event, now);
       if (event.type === 'scratch') {
@@ -1437,16 +1413,6 @@ function frame(now) {
     accumulator -= FIXED_DT;
   }
   const nowMoving = ballsMoving(balls);
-  if (!nowMoving && wasMoving && shotInProgress) {
-    const pottedIds = shotEvents.filter((event) => event.type === 'potted').map((event) => event.id);
-    const scratch = shotEvents.some((event) => event.type === 'scratch');
-    // Report the actual first collision emitted by the deterministic solver,
-    // rather than recycling an aim-preview guess that may have changed after
-    // a cushion or an intervening ball.
-    showShotSummary({ pottedIds, scratch, firstObjectId: firstCueContactId(shotEvents) });
-    shotInProgress = false;
-    shotEvents = [];
-  }
   if (!nowMoving && wasMoving && mode === 'solo' && soloShotStarted) {
     const actualPots = soloShotEvents
       .filter((event) => event.type === 'potted').map((event) => event.id);
@@ -1456,20 +1422,9 @@ function frame(now) {
     });
     soloShotStarted = false;
     soloShotEvents = [];
-    if (solo.completed) {
-      if (solo.record) saveSoloBest(solo.best);
-      say(solo.record
-        ? 'Matthias: ¡Mesa limpia en ' + solo.shots + ' tiros! Nuevo récord. Admitiré que es respetable.'
-        : 'Matthias: Mesa limpia en ' + solo.shots + ' tiros. La próxima vez, supera tu marca.');
-    } else if (solo.last.kind === 'scratch') {
-      say('Matthias: Blanca embocada. Falta registrada. Tu racha, al cementerio.');
-    } else if (solo.last.kind === 'multi') {
-      say('Matthias: ' + solo.last.balls + ' bolas en un tiro. Una rareza estadísticamente agradable.');
-    } else if (solo.last.kind === 'pot' && solo.streak >= 2) {
-      say('Matthias: ' + solo.streak + ' tiros embocando seguidos. Empiezo a preocuparme.');
-    } else if (solo.last.kind === 'miss') {
-      say('Matthias: Un tiro y ninguna bola. El billar sigue invicto.');
-    }
+    if (solo.completed && solo.record) saveSoloBest(solo.best);
+    const reaction = soloShotCommentary(solo);
+    if (reaction) say(reaction);
     syncSoloUI();
     dirtyHUD = true;
   }
