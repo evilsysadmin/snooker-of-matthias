@@ -1,0 +1,5 @@
+[
+  {"id":"release-notice-details","kind":"new","text":"Consulta las novedades antes de reiniciar la mesa para actualizar."},
+  {"id":"matthias-coaching","kind":"new","text":"Matthias te aconseja a partir de tus tiros reales una vez que la mesa se detiene."},
+  {"id":"first-contact-feedback","kind":"improvement","text":"El juego explica mejor el primer contacto de la blanca con otra bola."}
+]

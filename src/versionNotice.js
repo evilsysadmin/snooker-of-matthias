@@ -45,7 +45,7 @@ async function renewSession(fetcher) {
   return session.ok;
 }
 
-export async function readDeployedRelease(fetcher = fetch) {
+export async function readDeployedDetails(fetcher = fetch) {
   // Only protected same-origin JSON; local Vite 404 stays silent. The
   // one-time 401 recovery restores a still-valid Identity session so a tab
   // left open for hours can detect newer deployments. No blind retries.
@@ -63,11 +63,16 @@ export async function readDeployedRelease(fetcher = fetch) {
     return null;
   }
   const value = await response.json();
-  return trustedRelease(value) ? value.source_sha : null;
+  return trustedRelease(value) ? { sourceSha: value.source_sha, receipt: value.files?.['release-notes.json'] ?? null } : null;
+}
+
+// Existing consumers may continue to read only the source identity.
+export async function readDeployedRelease(fetcher = fetch) {
+  return (await readDeployedDetails(fetcher))?.sourceSha ?? null;
 }
 
 export function createVersionWatcher({
-  readRelease = readDeployedRelease,
+  readRelease = readDeployedDetails,
   // The build SHA is the only trustworthy baseline for already-open clients.
   // Local dev can omit it and retain the first-valid-read fallback.
   sourceSha = null,
@@ -98,8 +103,9 @@ export function createVersionWatcher({
     if (!active || inflight || !isVisible()) return;
     inflight = true;
     try {
-      const sha = await readRelease();
-      if (typeof sha !== 'string' || !SHA.test(sha)) return;
+      const result = await readRelease();
+      const sha = typeof result === 'string' ? result : result?.sourceSha;
+      if (!active || typeof sha !== 'string' || !SHA.test(sha)) return;
       if (initial === null) {
         // Only for local/unversioned builds; production supplies sourceSha.
         initial = sha;
@@ -107,7 +113,7 @@ export function createVersionWatcher({
           (sha !== notified || now() - notifiedAt >= remindMs)) {
         notified = sha;
         notifiedAt = now();
-        onAvailable();
+        onAvailable(sha, typeof result === 'string' ? null : result.receipt);
       }
     } catch {
       // Network, edge-auth, timeout and malformed JSON must never interrupt play.

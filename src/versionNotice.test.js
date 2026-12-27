@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canShowUpdateNotice, createVersionWatcher, readDeployedRelease, trustedRelease } from './versionNotice.js';
+import { canShowUpdateNotice, createVersionWatcher, readDeployedDetails, readDeployedRelease, trustedRelease } from './versionNotice.js';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -328,4 +328,18 @@ test('invalid reminder intervals and clocks are rejected', () => {
       onAvailable: () => {}, ...opts,
     }), TypeError);
   }
+});
+
+
+test('new receipt travels only with the trusted deployed release that produced it', async () => {
+  const receipt={sha256:'f'.repeat(64),bytes:111};
+  const value={...valid(B),files:{'release-notes.json':receipt}};
+  const details=await readDeployedDetails(async()=>({ok:true,status:200,headers:new Headers({'content-type':'application/json'}),json:async()=>value}));
+  assert.deepEqual(details,{sourceSha:B,receipt});
+  let announced;
+  const watcher=createVersionWatcher({sourceSha:A,readRelease:async()=>details,onAvailable:(sha,notes)=>{announced={sha,notes};},repeat:()=>1,cancel:()=>{}});
+  watcher.start();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(announced,{sha:B,notes:receipt});
+  watcher.stop();
 });

@@ -1,6 +1,7 @@
 // Real Chromium smoke against the production Vite preview, not a mocked canvas.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { chromium } from '@playwright/test';
 import { samplePngRGB, screenshotShowsFelt, readPngRgbRect } from './pngFeltProbe.mjs';
 import { TOP_CAMERA_FILL, PRECISION_ZOOM } from '../src/poolVisuals.js';
@@ -27,14 +28,21 @@ try {
     let publishedSha = /^[a-f0-9]{40}$/.test(verifiedBuildSha || '')
       ? verifiedBuildSha : 'a'.repeat(40);
     // Exercise the protected release.json contract without a live login.
-    await page.route('**/release.json', (route) => route.fulfill({
+    const noteBody=()=>JSON.stringify({schema:1,source_sha:publishedSha,entries:[
+      {id:'release-notice-details',kind:'new',text:'Ya instalada'},
+      {id:'next-one',kind:'new',text:'Nueva modalidad'}, {id:'next-two',kind:'fix',text:'Tiro más claro'},
+      {id:'next-three',kind:'improvement',text:'Consejos nuevos'}, {id:'next-four',kind:'fix',text:'Cuarta novedad'},
+    ]});
+    await page.route('**/release.json', (route) => {const raw=noteBody();return route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({
         schema: 1, application: 'snooker-of-matthias',
         environment: 'staging', source_sha: publishedSha,
         authentication: { provider: 'shadowops-id', audience: 'snooker', required: true },
+        files: {'release-notes.json':{sha256:createHash('sha256').update(raw).digest('hex'),bytes:Buffer.byteLength(raw)}},
       }),
-    }));
+    });});
+    await page.route('**/release-notes.json', route => route.fulfill({status:200,contentType:'application/json',body:noteBody()}));
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('http://127.0.0.1:4173/', { waitUntil: 'load' });
@@ -595,6 +603,20 @@ try {
       'new release notification never hides solo mode buttons');
     assert.ok(!overlaps(updateRects.update, updateRects.controls),
       'new release notification never hides the shot/restart controls');
+    const notes=page.locator('#update-notes');
+    await notes.waitFor({state:'visible'});
+    await notes.locator('summary').first().click();
+    assert.ok(await notes.getByText('Nueva modalidad',{exact:true}).isVisible());
+    assert.equal(await notes.getByText('Ya instalada',{exact:true}).count(),0);
+    assert.equal(await notes.getByText('Cuarta novedad',{exact:true}).isVisible(),false);
+    await notes.getByText('Más novedades',{exact:true}).click();
+    assert.ok(await notes.getByText('Cuarta novedad',{exact:true}).isVisible());
+    assert.ok(await page.locator('#update-now').isVisible());
+    const expandedRects = await page.evaluate(() => {const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();return {update:rect('#update-banner'),camera:rect('.camera-switch'),modes:rect('.mode-switch'),controls:rect('.bottom-panel')};});
+    for (const control of ['camera','modes','controls']) assert.ok(!overlaps(expandedRects.update,expandedRects[control]),'expanded notes must keep controls accessible');
+    assert.equal(await page.locator('#shots').innerText(),'00');
+    await page.screenshot({path:`artifacts/${config.name}-player-notes.png`});
+    await notes.locator('summary').first().click();
     await page.locator('#update-later').click();
     assert.equal(await page.locator('#update-banner').isHidden(), true);
     // Only solo modes are visible: the 2-player referee is retained in code
