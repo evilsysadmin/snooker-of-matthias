@@ -13,6 +13,7 @@ import { FINE_AIM_STEP_DEGREES, rotateAim } from './fineAim.js';
 import { resolveStrokePower } from './strokeInteraction.js';
 import { remainingObjectBalls } from './practiceRules.js';
 import { canShowUpdateNotice, createVersionWatcher } from './versionNotice.js';
+import { fetchPlayerNotes } from './playerReleaseNotes.mjs';
 import { newSoloChallenge, settleSoloShot, readSoloBest, saveSoloBest, soloStatusText, soloShotCommentary } from './soloChallenge.js';
 import { createFeedbackGate, createBilliardsAudio } from './shotFeedback.js';
 import { describeShotSummary, firstCueContactId } from './shotSummary.js';
@@ -503,6 +504,8 @@ let soloShotStarted = false;
 let shotEvents = [];
 let shotInProgress = false;
 let availableUpdate = false;
+let notesController = null;
+let availableSha = null;
 const soundFX = createBilliardsAudio();
 const feedbackGate = createFeedbackGate();
 function syncSoundButton() {
@@ -521,13 +524,37 @@ function updateNoticeIsSafe() {
     strokeAnimation: Boolean(strokeAnimation),
   });
 }
+const updateNotes = document.querySelector('#update-notes');
+const updateNotesTitle = document.querySelector('#update-notes-title');
+const updateNotesList = document.querySelector('#update-notes-list');
+const updateNotesMore = document.querySelector('#update-notes-more');
+const updateNotesRest = document.querySelector('#update-notes-rest');
+function showPlayerNotes(entries) {
+  updateNotes.hidden = entries.length === 0;
+  updateNotes.open = false;
+  updateNotesMore.open = false;
+  updateNotesMore.hidden = entries.length <= 3;
+  updateNotesTitle.textContent = `Novedades (${entries.length})`;
+  const item = (note) => { const li = document.createElement('li'); li.textContent = note.text; return li; };
+  updateNotesList.replaceChildren(...entries.slice(0, 3).map(item));
+  updateNotesRest.replaceChildren(...entries.slice(3).map(item));
+}
 const versionWatcher = createVersionWatcher({
   // Vite injects this exact source SHA into the immutable CI build. The
   // authenticated release.json then compares *deployed* vs *running* code.
   sourceSha: import.meta.env.VITE_SOURCE_SHA || null,
   isVisible: () => !document.hidden,
-  onAvailable: () => {
+  onAvailable: (sha, receipt) => {
     availableUpdate = true;
+    availableSha = sha;
+    notesController?.abort();
+    const controller = new AbortController();
+    notesController = controller;
+    showPlayerNotes([]);
+    // Notes are optional: publication notice never waits for the private fetch.
+    void fetchPlayerNotes(receipt, sha, '/release-notes.json', controller.signal).then(entries => {
+      if (availableUpdate && availableSha === sha && !controller.signal.aborted) showPlayerNotes(entries);
+    });
     // Wait for the entire stroke, including hold/release and recoil.
     if (updateNoticeIsSafe()) updateBanner.hidden = false;
   },
@@ -535,6 +562,7 @@ const versionWatcher = createVersionWatcher({
 updateLater.addEventListener('click', () => {
   updateBanner.hidden = true;
   availableUpdate = false;
+  notesController?.abort();
 });
 updateNow.addEventListener('click', () => {
   if (!updateNoticeIsSafe()) return; // An active stroke is never interrupted.

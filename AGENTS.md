@@ -14,3 +14,7 @@
 - Any authenticated staging must comply with shared ShadowOps Identity at the Cloudflare edge (fail closed). This game repo currently contains only public code and no identity wiring. CI produces a build artifact only; **a green CI is not a live staging deployment**.
 - No product secrets, tokens, API credentials, server-only account state or user identifiers in Vite / browser source.
 - Keep UI readable on mobile and avoid accidental full-page scrolling during play.
+
+## Player-facing release notes
+- Add a new stable newest-first ID in `src/player-release-journal.json` for visible changes. Use concise Spanish copy, never raw commits or private data. Keep at most 12 entries; never reuse an ID for different copy.
+- For a source change with no player-visible effect, write `Player notes: none - <concrete reason>` in the PR body. Existing CI checks the choice.

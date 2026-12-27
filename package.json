@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "test": "node --test src/*.test.js",
-    "build": "vite build",
+    "build": "vite build && node scripts/stamp-player-notes.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "smoke": "node e2e/smoke.mjs"
   },

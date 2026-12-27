@@ -650,3 +650,9 @@ kbd { font: 700 9px 'DM Sans',sans-serif; border: 1px solid #332c2148; border-ra
     outline-offset: 2px;
   }
 }
+
+.update-notes[hidden], #update-notes-more[hidden] { display: none; }
+.update-notes { font-size: 11px; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+.update-notes summary { cursor: pointer; color: #e1c388; }
+.update-notes[open] { max-height: min(20vh, 132px); overflow: auto; }
+.update-notes ul { margin: 3px 0; padding-left: 16px; }
